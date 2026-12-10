@@ -2,11 +2,29 @@ import {INestApplication} from '@nestjs/common';
 import {Test, TestingModule} from '@nestjs/testing';
 import request from 'supertest';
 import {App} from 'supertest/types';
+import {DataSource} from 'typeorm';
 import {configureApp} from './../src/setup.js';
+import {User} from './../src/users/user.entity.js';
+
+// Replaces the Keycloak token check: the "token" is just the name of the caller.
+vi.mock('jose', () => {
+  const identities: Record<string, any> = {
+    admin: {sub: 'kc-admin', preferred_username: 'admin', realm_access: {roles: ['ADMIN']}},
+    anna: {sub: 'kc-anna', preferred_username: 'anna', realm_access: {roles: ['USER']}},
+  };
+  return {
+    createRemoteJWKSet: vi.fn(() => 'jwks'),
+    jwtVerify: vi.fn(async (token: string) => {
+      const payload = identities[token];
+      if (!payload) throw new Error('invalid token');
+      return {payload};
+    }),
+  };
+});
 
 // Seeded users: 1 = Admin, 2 = Anna, 3 = Ben
-const ADMIN = {'X-User-Id': '1'};
-const ANNA = {'X-User-Id': '2'};
+const ADMIN = {Authorization: 'Bearer admin'};
+const ANNA = {Authorization: 'Bearer anna'};
 
 describe('Music Collection Manager API (e2e)', () => {
   let app: INestApplication<App>;
@@ -23,6 +41,12 @@ describe('Music Collection Manager API (e2e)', () => {
     app = moduleFixture.createNestApplication();
     configureApp(app);
     await app.init();
+
+    // Link the seeded users to the fake Keycloak identities above.
+    const users = app.get(DataSource).getRepository(User);
+    await users.update(1, {keycloakId: 'kc-admin'});
+    await users.update(2, {keycloakId: 'kc-anna'});
+
     api = () => request(app.getHttpServer());
   });
 
@@ -30,8 +54,15 @@ describe('Music Collection Manager API (e2e)', () => {
     await app.close();
   });
 
-  it('rejects requests without X-User-Id', () => {
+  it('rejects requests without a bearer token', () => {
     return api().get('/api/v1/music-items').expect(401);
+  });
+
+  it('rejects an invalid token', () => {
+    return api()
+      .get('/api/v1/music-items')
+      .set({Authorization: 'Bearer nonsense'})
+      .expect(401);
   });
 
   it('lists the catalogue with pagination and filters', async () => {
