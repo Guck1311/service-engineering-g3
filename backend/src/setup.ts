@@ -1,6 +1,5 @@
 import {INestApplication, ValidationPipe} from '@nestjs/common';
 import {DocumentBuilder, SwaggerModule} from '@nestjs/swagger';
-import {USER_ID_HEADER} from './common/auth.guard.js';
 import {HttpExceptionFilter} from './common/http-exception.filter.js';
 
 /**
@@ -31,11 +30,11 @@ export function configureApp(app: INestApplication): void {
     .setTitle('Music Collection Manager API')
     .setDescription(
       'KV Service Engineering WS 2026/2027, group 3. ' +
-        'Send the X-User-Id header with a seeded user id (1 = Admin, 2 = Anna, 3 = Ben).',
+        'Authenticated with Keycloak: send a valid access token as "Authorization: Bearer <token>".',
     )
     .setVersion('1.0')
-    .addApiKey({type: 'apiKey', in: 'header', name: USER_ID_HEADER}, 'user-id')
-    .addSecurityRequirements('user-id')
+    .addBearerAuth()
+    .addSecurityRequirements('bearer')
     .build();
   SwaggerModule.setup('api/docs', app, () =>
     SwaggerModule.createDocument(app, config),

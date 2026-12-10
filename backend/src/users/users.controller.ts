@@ -1,15 +1,20 @@
-import {Controller, Get, Param, ParseIntPipe} from '@nestjs/common';
+import {Controller, Get, Param, ParseIntPipe, Req} from '@nestjs/common';
 import {ApiOkResponse, ApiOperation, ApiTags} from '@nestjs/swagger';
 import {ApiErrors} from '../common/api-error.dto.js';
 import {UserDto} from './dto/user.dto.js';
 import {UsersService} from './users.service.js';
+import {User} from './user.entity.js';
 
-/** Read-only endpoints under `/users`; there is no user management in exercise 1. */
 @ApiTags('users')
 @ApiErrors(401)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Get('me')
+  me(@Req() req: {user: User}) {
+    return req.user; // set by AuthGuard
+  }
 
   /**
    * `GET /users` – lists all seeded users.

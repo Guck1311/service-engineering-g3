@@ -160,3 +160,7 @@ One-time setup:
 3. **GitHub Pages:** Settings → Pages → Source: **GitHub Actions**.
 
 The app is then at `https://<owner>.github.io/<repository>/`.
+
+
+For keycloak user this
+docker run -p 8081:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:latest start-dev 

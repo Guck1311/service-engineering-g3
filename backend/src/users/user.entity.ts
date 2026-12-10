@@ -18,4 +18,7 @@ export class User {
   /** Decides which endpoints the user may call. */
   @Column({type: 'simple-enum', enum: Role, default: Role.USER})
   role: Role;
+
+  @Column({type: 'varchar', unique: true, nullable: true})
+  keycloakId!: string | null;
 }

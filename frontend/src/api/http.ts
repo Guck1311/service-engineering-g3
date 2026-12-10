@@ -1,8 +1,6 @@
 import axios from 'axios'
 import { ApiError } from './api-error'
-
-/** Name of the header that identifies the caller (there is no login, see backend README). */
-export const USER_ID_HEADER = 'X-User-Id'
+import { keycloak } from '../keycloak'
 
 /**
  * The one configured axios instance of the app. Services use it instead of
@@ -16,23 +14,15 @@ export const http = axios.create({
   headers: { Accept: 'application/json' },
 })
 
-// --- Who is calling? ---------------------------------------------------------
-// The API layer must not import the Pinia store (that would couple it to the UI
-// state). Instead, the store registers a function that returns the current id.
-
-let currentUserId: () => number | null = () => null
-
-/** Registers where the API layer gets the current user's id from (done by the session store). */
-export function setUserIdProvider(provider: () => number | null) {
-  currentUserId = provider
-}
-
 // --- Interceptors ------------------------------------------------------------
 
-/** Request interceptor: runs before every request and adds the X-User-Id header. */
-http.interceptors.request.use((config) => {
-  const userId = currentUserId()
-  if (userId !== null) config.headers.set(USER_ID_HEADER, String(userId))
+/**
+ * Request interceptor: runs before every request, refreshes the Keycloak token
+ * if it expires within 30 s and adds the Bearer header.
+ */
+http.interceptors.request.use(async (config) => {
+  await keycloak.updateToken(30)
+  config.headers.set('Authorization', `Bearer ${keycloak.token}`)
   return config
 })
 

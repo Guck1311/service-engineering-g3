@@ -6,18 +6,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
+import {createRemoteJWKSet, jwtVerify} from 'jose';
 import {UsersService} from '../users/users.service.js';
 import {ROLES_KEY} from './auth.decorators.js';
 import {Role} from './role.enum.js';
 
-/** Request header that carries the id of the calling user. */
-export const USER_ID_HEADER = 'X-User-Id';
+const ISSUER = 'http://localhost:8081/realms/music';
+const jwks = createRemoteJWKSet(
+  new URL(`${ISSUER}/protocol/openid-connect/certs`),
+);
 
-/**
- * Stand-in for real authentication (out of scope for exercise 1):
- * the caller is identified by the `X-User-Id` header and their role is
- * read from the stored user, never from the request.
- */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -25,35 +23,31 @@ export class AuthGuard implements CanActivate {
     private readonly usersService: UsersService,
   ) {}
 
-  /**
-   * Resolves the caller, stores it as `request.user` and checks the roles
-   * declared with {@link Roles}.
-   *
-   * @param context - Execution context of the current request.
-   * @returns `true` if the request may proceed.
-   * @throws UnauthorizedException if the header is missing, invalid or names an unknown user.
-   * @throws ForbiddenException if the caller lacks a required role.
-   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const header = request.headers[USER_ID_HEADER.toLowerCase()];
-    const userId = Number(header);
+    const token = request.headers.authorization?.replace(/^Bearer /, '');
+    if (!token) throw new UnauthorizedException('Missing bearer token');
 
-    if (!header || !Number.isInteger(userId)) {
-      throw new UnauthorizedException('Missing or invalid X-User-Id header');
+    let payload;
+    try {
+      ({payload} = await jwtVerify(token, jwks, {issuer: ISSUER}));
+    } catch {
+      throw new UnauthorizedException('Invalid or expired token');
     }
-    const user = await this.usersService.findById(userId);
-    if (!user) {
-      throw new UnauthorizedException(`Unknown user ${userId}`);
-    }
-    request.user = user;
 
-    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(
+    const kcRoles: string[] = (payload as any).realm_access?.roles ?? [];
+    const user = await this.usersService.findOrCreateByKeycloakId(
+      payload.sub!,
+      payload.preferred_username as string,
+    );
+    request.user = {...user, roles: kcRoles};
+
+    const required = this.reflector.getAllAndOverride<Role[] | undefined>(
       ROLES_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (roles && !roles.includes(user.role)) {
-      throw new ForbiddenException(`Requires role ${roles.join(' or ')}`);
+    if (required && !required.some((r) => kcRoles.includes(r))) {
+      throw new ForbiddenException(`Requires role ${required.join(' or ')}`);
     }
     return true;
   }

@@ -8,4 +8,9 @@ export const usersService = {
     const { data } = await http.get<User[]>('/users')
     return data
   },
+
+  async me(): Promise<User> {
+    const { data } = await http.get<User>('/users/me')
+    return data
+  },
 }
