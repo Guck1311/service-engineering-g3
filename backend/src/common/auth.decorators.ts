@@ -25,12 +25,15 @@ export const ROLES_KEY = 'roles';
  */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
+/** The caller as set by {@link AuthGuard}: the stored user plus the roles from the token. */
+export type AuthenticatedUser = User & {roles: string[]};
+
 /**
  * Parameter decorator that injects the caller, i.e. the user that
- * {@link AuthGuard} resolved from the `X-User-Id` header.
+ * {@link AuthGuard} resolved from the Keycloak access token.
  */
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): User =>
+  (_data: unknown, ctx: ExecutionContext): AuthenticatedUser =>
     ctx.switchToHttp().getRequest().user,
 );
 
