@@ -179,6 +179,15 @@ Login is handled by [Keycloak](https://www.keycloak.org/), an open-source identi
 docker compose up -d     # Keycloak on http://localhost:8081
 ```
 
+Docker: on Windows and macOS install Docker Desktop. On Ubuntu-based Linux (e.g. KDE neon) the Docker Engine is enough:
+
+```bash
+sudo apt install docker.io docker-compose-v2   # or docker-ce + docker-compose-plugin from Docker's repository
+sudo usermod -aG docker $USER                  # then log out and in again, to use docker without sudo
+```
+
+Use `docker compose` (Compose v2), not the old `docker-compose`. Backend and frontend need Node.js 24 (e.g. via nvm; Ubuntu's own package is older).
+
 On first start, [`docker-compose.yml`](docker-compose.yml) imports the realm `music` from [`keycloak/realm-export.json`](keycloak/realm-export.json):
 
 | Account | Password | Realm roles | Backend user |
