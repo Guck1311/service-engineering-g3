@@ -6,7 +6,7 @@ import { routes } from '@/router'
 import { collectionsService } from '@/services/collections.service'
 import { usersService } from '@/services/users.service'
 import { useCollectionStore } from '@/stores/collection'
-import { fakeKeycloak, loginAs } from '@/test/fake-keycloak'
+import { useSessionStore } from '@/stores/session'
 import AppNavbar from '../AppNavbar.vue'
 
 vi.mock('@/services/users.service') // automock: every function becomes a vi.fn()
@@ -19,7 +19,10 @@ beforeEach(() => {
   setActivePinia(pinia)
   localStorage.clear()
   vi.clearAllMocks()
-  vi.mocked(usersService.me).mockResolvedValue({ id: 2, name: 'anna', role: 'USER' })
+  vi.mocked(usersService.list).mockResolvedValue([
+    { id: 1, name: 'Admin', role: 'ADMIN' },
+    { id: 2, name: 'Anna', role: 'USER' },
+  ])
   vi.mocked(collectionsService.listOfUser).mockResolvedValue({
     data: [],
     meta: { page: 1, limit: 100, total: 0 },
@@ -69,28 +72,19 @@ describe('AppNavbar', () => {
     expect(wrapper.get('.nav-link .badge').text()).toBe('2')
   })
 
-  it('shows the logged-in user without the admin badge for a normal user', async () => {
+  it('switches the user via the session store', async () => {
+    await useSessionStore().ensureLoaded()
     const wrapper = await mountNavbarAt('/catalogue')
+    const select = wrapper.get<HTMLSelectElement>('#user-switcher')
 
-    expect(wrapper.text()).toContain('anna')
-    expect(wrapper.find('.badge.text-bg-warning').exists()).toBe(false)
-  })
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['Admin (admin)', 'Anna'])
+    expect(select.element.value).toBe('2')
+    expect(wrapper.text()).not.toContain('ADMIN')
 
-  it('shows the admin badge for the ADMIN realm role', async () => {
-    loginAs('admin', ['ADMIN'])
-    const wrapper = await mountNavbarAt('/catalogue')
+    await select.setValue('1')
 
-    expect(wrapper.text()).toContain('admin')
+    expect(useSessionStore().currentUserId).toBe(1)
     expect(wrapper.get('.badge.text-bg-warning').text()).toBe('ADMIN')
-  })
-
-  it('logs out via Keycloak', async () => {
-    const wrapper = await mountNavbarAt('/catalogue')
-    const logout = wrapper.findAll('button').find((b) => b.text() === 'Logout')
-
-    await logout!.trigger('click')
-
-    expect(fakeKeycloak.logout).toHaveBeenCalled()
   })
 
   it('toggles the mobile menu via reactive state', async () => {

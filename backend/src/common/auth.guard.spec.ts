@@ -15,12 +15,7 @@ vi.mock('jose', () => ({
   jwtVerify: vi.fn(),
 }));
 
-const anna: User = {
-  id: 2,
-  name: 'Anna',
-  role: Role.USER,
-  keycloakId: 'kc-anna',
-};
+const anna: User = {id: 2, name: 'Anna', role: Role.USER, keycloakId: 'kc-anna'};
 
 function contextFor(headers: Record<string, string>) {
   const request: Record<string, any> = {headers};
@@ -80,30 +75,8 @@ describe('AuthGuard', () => {
     expect(usersService.findOrCreateByKeycloakId).toHaveBeenCalledWith(
       'kc-anna',
       'anna',
-      Role.USER,
     );
     expect(request.user).toEqual({...anna, roles: [Role.USER]});
-  });
-
-  it('stores ADMIN as role when the token has the ADMIN realm role', async () => {
-    tokenWithRoles(['offline_access', Role.ADMIN]);
-    await guard.canActivate(
-      contextFor({authorization: 'Bearer valid'}).context,
-    );
-
-    expect(usersService.findOrCreateByKeycloakId).toHaveBeenCalledWith(
-      'kc-anna',
-      'anna',
-      Role.ADMIN,
-    );
-  });
-
-  it('rejects an authorization header that is not a bearer token', async () => {
-    const {context} = contextFor({authorization: 'Basic YWRtaW46YWRtaW4='});
-    await expect(guard.canActivate(context)).rejects.toThrow(
-      UnauthorizedException,
-    );
-    expect(jwtVerify).not.toHaveBeenCalled();
   });
 
   it('enforces @Roles using the roles from the token', async () => {

@@ -47,9 +47,8 @@ function page(entries: CollectionEntry[]) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  localStorage.clear()
   vi.resetAllMocks()
-  // Logged in as Anna; normally the session store loads her from GET /users/me.
-  useSessionStore().currentUser = { id: 2, name: 'anna', role: 'USER' }
   service.listOfUser.mockResolvedValue(page([entry(4), entry(6, { favourite: true })]))
 })
 
@@ -134,23 +133,12 @@ describe('collection store', () => {
     expect(service.add).toHaveBeenCalledTimes(1) // no second POST
   })
 
-  it('does not load before the logged-in user is known', async () => {
-    useSessionStore().currentUser = null
-    const collection = useCollectionStore()
-
-    await collection.load()
-
-    expect(service.listOfUser).not.toHaveBeenCalled()
-    await expect(collection.add(1)).rejects.toMatchObject({ status: 401 })
-    expect(service.add).not.toHaveBeenCalled()
-  })
-
-  it('reloads when the logged-in user changes', async () => {
+  it('reloads when another user is selected', async () => {
     const collection = useCollectionStore()
     await collection.load()
 
     service.listOfUser.mockResolvedValue(page([entry(7)]))
-    useSessionStore().currentUser = { id: 3, name: 'ben', role: 'USER' }
+    useSessionStore().switchUser(3)
     await nextTick() // the store's watcher runs
     await vi.waitFor(() => expect(collection.loading).toBe(false))
 

@@ -12,21 +12,10 @@ import {Rating} from '../ratings/rating.entity.js';
 import {User} from '../users/user.entity.js';
 
 /**
- * Keycloak user ids of the demo accounts. They are fixed in
- * `keycloak/realm-export.json`, so the seeded users below are linked to the
- * accounts admin, anna and ben from the start.
- */
-export const DEMO_KEYCLOAK_IDS = {
-  admin: '00000000-0000-4000-8000-000000000001',
-  anna: '00000000-0000-4000-8000-000000000002',
-  ben: '00000000-0000-4000-8000-000000000003',
-} as const;
-
-/**
- * Fills an empty database with demo data.
+ * Fills an empty database with demo data. Users are needed because there is
+ * no registration in exercise 1.
  *
- * Seeded users, linked to the demo accounts in Keycloak: `1` = Admin (ADMIN),
- * `2` = Anna (USER), `3` = Ben (USER),
+ * Seeded users: `1` = Admin (ADMIN), `2` = Anna (USER), `3` = Ben (USER),
  * plus five tracks, the album "Abbey Road", the playlist "Road Trip" and
  * sample collection entries, comments and ratings.
  */
@@ -46,9 +35,9 @@ export class SeedService implements OnApplicationBootstrap {
     }
     await this.dataSource.transaction(async m => {
       const [admin, anna, ben] = await m.save(User, [
-        {name: 'Admin', role: Role.ADMIN, keycloakId: DEMO_KEYCLOAK_IDS.admin},
-        {name: 'Anna', role: Role.USER, keycloakId: DEMO_KEYCLOAK_IDS.anna},
-        {name: 'Ben', role: Role.USER, keycloakId: DEMO_KEYCLOAK_IDS.ben},
+        {name: 'Admin', role: Role.ADMIN},
+        {name: 'Anna', role: Role.USER},
+        {name: 'Ben', role: Role.USER},
       ]);
 
       const track = (

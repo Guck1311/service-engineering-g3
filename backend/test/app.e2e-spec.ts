@@ -2,33 +2,15 @@ import {INestApplication} from '@nestjs/common';
 import {Test, TestingModule} from '@nestjs/testing';
 import request from 'supertest';
 import {App} from 'supertest/types';
+import {DataSource} from 'typeorm';
 import {configureApp} from './../src/setup.js';
+import {User} from './../src/users/user.entity.js';
 
 // Replaces the Keycloak token check: the "token" is just the name of the caller.
-// admin and anna use the Keycloak ids of the seeded users (DEMO_KEYCLOAK_IDS);
-// carla is a Keycloak user who has never called the API before.
 vi.mock('jose', () => {
   const identities: Record<string, any> = {
-    admin: {
-      sub: '00000000-0000-4000-8000-000000000001',
-      preferred_username: 'admin',
-      realm_access: {roles: ['ADMIN', 'USER']},
-    },
-    anna: {
-      sub: '00000000-0000-4000-8000-000000000002',
-      preferred_username: 'anna',
-      realm_access: {roles: ['USER']},
-    },
-    carla: {
-      sub: 'kc-carla',
-      preferred_username: 'carla',
-      realm_access: {roles: ['USER']},
-    },
-    'carla-promoted': {
-      sub: 'kc-carla',
-      preferred_username: 'carla',
-      realm_access: {roles: ['USER', 'ADMIN']},
-    },
+    admin: {sub: 'kc-admin', preferred_username: 'admin', realm_access: {roles: ['ADMIN']}},
+    anna: {sub: 'kc-anna', preferred_username: 'anna', realm_access: {roles: ['USER']}},
   };
   return {
     createRemoteJWKSet: vi.fn(() => 'jwks'),
@@ -43,7 +25,6 @@ vi.mock('jose', () => {
 // Seeded users: 1 = Admin, 2 = Anna, 3 = Ben
 const ADMIN = {Authorization: 'Bearer admin'};
 const ANNA = {Authorization: 'Bearer anna'};
-const CARLA = {Authorization: 'Bearer carla'};
 
 describe('Music Collection Manager API (e2e)', () => {
   let app: INestApplication<App>;
@@ -61,6 +42,11 @@ describe('Music Collection Manager API (e2e)', () => {
     configureApp(app);
     await app.init();
 
+    // Link the seeded users to the fake Keycloak identities above.
+    const users = app.get(DataSource).getRepository(User);
+    await users.update(1, {keycloakId: 'kc-admin'});
+    await users.update(2, {keycloakId: 'kc-anna'});
+
     api = () => request(app.getHttpServer());
   });
 
@@ -77,30 +63,6 @@ describe('Music Collection Manager API (e2e)', () => {
       .get('/api/v1/music-items')
       .set({Authorization: 'Bearer nonsense'})
       .expect(401);
-  });
-
-  it('maps the token to the seeded user and returns it without internal fields', async () => {
-    const res = await api().get('/api/v1/users/me').set(ANNA).expect(200);
-    expect(res.body).toEqual({id: 2, name: 'Anna', role: 'USER'});
-  });
-
-  it('creates a user on the first request of a new Keycloak account', async () => {
-    const res = await api().get('/api/v1/users/me').set(CARLA).expect(200);
-    expect(res.body).toEqual({id: 4, name: 'carla', role: 'USER'});
-
-    // Same account again: no second user.
-    await api().get('/api/v1/users/me').set(CARLA).expect(200);
-    const all = await api().get('/api/v1/users').set(CARLA).expect(200);
-    expect(all.body).toHaveLength(4);
-  });
-
-  it('keeps the stored role in step with the roles in the token', async () => {
-    await api().get('/api/v1/users/me').set(CARLA).expect(200);
-    const res = await api()
-      .get('/api/v1/users/me')
-      .set({Authorization: 'Bearer carla-promoted'})
-      .expect(200);
-    expect(res.body.role).toBe('ADMIN');
   });
 
   it('lists the catalogue with pagination and filters', async () => {

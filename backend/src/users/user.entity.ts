@@ -2,13 +2,12 @@ import {Column, Entity, PrimaryGeneratedColumn} from 'typeorm';
 import {Role} from '../common/role.enum.js';
 
 /**
- * A user of the application. Accounts live in Keycloak; this row links a
- * Keycloak identity to the user's data (collection, comments, ratings) and is
- * created on the user's first request.
+ * A user of the application. Users are seeded, because registration and
+ * user management are out of scope for exercise 1.
  */
 @Entity()
 export class User {
-  /** Primary key, used in URLs such as `/users/{id}/collection`. */
+  /** Primary key; sent by clients in the `X-User-Id` header. */
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -16,11 +15,10 @@ export class User {
   @Column()
   name: string;
 
-  /** Copy of the role from the last access token; Keycloak decides access. */
+  /** Decides which endpoints the user may call. */
   @Column({type: 'simple-enum', enum: Role, default: Role.USER})
   role: Role;
 
-  /** Keycloak user id (the token's `sub` claim); `null` until linked. */
   @Column({type: 'varchar', unique: true, nullable: true})
   keycloakId!: string | null;
 }
