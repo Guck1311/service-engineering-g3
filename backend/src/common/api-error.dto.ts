@@ -30,7 +30,7 @@ export class ApiErrorDto {
 /** Swagger descriptions of the error status codes used by the API. */
 const descriptions: Record<number, string> = {
   400: 'Validation failed',
-  401: 'Missing or unknown X-User-Id',
+  401: 'Missing, invalid or expired access token',
   403: 'Caller lacks the required role or does not own the resource',
   404: 'Resource not found',
   409: 'Resource already exists',
