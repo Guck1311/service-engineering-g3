@@ -1,109 +1,82 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
 import { ApiError } from '@/api/api-error'
-import { http } from '@/api/http'
 import type { User } from '@/api/types'
 import { usersService } from '@/services/users.service'
-import { DEFAULT_USER_ID, useSessionStore } from '../session'
+import { fakeKeycloak, loginAs } from '@/test/fake-keycloak'
+import { useSessionStore } from '../session'
 
 // Replace the service module with a fake: the store is tested without HTTP.
 vi.mock('@/services/users.service') // automock: every function becomes a vi.fn()
 
-const USERS: User[] = [
-  { id: 1, name: 'Admin', role: 'ADMIN' },
-  { id: 2, name: 'Anna', role: 'USER' },
-  { id: 3, name: 'Ben', role: 'USER' },
-]
+const ANNA: User = { id: 2, name: 'anna', role: 'USER' }
 
 beforeEach(() => {
   // A fresh Pinia per test, so no state leaks between tests.
   setActivePinia(createPinia())
-  localStorage.clear()
-  vi.mocked(usersService.list).mockReset().mockResolvedValue(USERS)
+  vi.mocked(usersService.me).mockReset().mockResolvedValue(ANNA)
 })
 
 describe('session store', () => {
-  it('starts with the default user and loads the user list', async () => {
+  it('loads the backend user that belongs to the Keycloak login', async () => {
     const session = useSessionStore()
-    expect(session.currentUserId).toBe(DEFAULT_USER_ID)
     expect(session.currentUser).toBeNull() // not loaded yet
+    expect(session.currentUserId).toBeNull()
 
     await session.ensureLoaded()
 
-    expect(session.users).toHaveLength(3)
-    expect(session.currentUser?.name).toBe('Anna')
+    expect(usersService.me).toHaveBeenCalledTimes(1)
+    expect(session.currentUser).toEqual(ANNA)
+    expect(session.currentUserId).toBe(2)
+  })
+
+  it('takes the username and the roles from the access token', () => {
+    loginAs('ben', ['USER', 'offline_access'])
+    const session = useSessionStore()
+
+    expect(session.username).toBe('ben')
+    expect(session.roles).toEqual(['USER', 'offline_access'])
     expect(session.isAdmin).toBe(false)
   })
 
-  it('derives isAdmin from the selected user (getter)', async () => {
+  it('is admin only with the ADMIN realm role', () => {
+    loginAs('admin', ['ADMIN'])
+    expect(useSessionStore().isAdmin).toBe(true)
+  })
+
+  it('has no roles when the token carries none', () => {
+    fakeKeycloak.tokenParsed = { preferred_username: 'guest' }
     const session = useSessionStore()
-    await session.ensureLoaded()
 
-    session.switchUser(1)
-
-    expect(session.currentUser?.name).toBe('Admin')
-    expect(session.isAdmin).toBe(true)
+    expect(session.roles).toEqual([])
+    expect(session.isAdmin).toBe(false)
   })
 
-  it('remembers the selected user in localStorage', async () => {
-    useSessionStore().switchUser(3)
-    await nextTick() // watchers run asynchronously
-
-    setActivePinia(createPinia()) // simulates a page reload
-    expect(useSessionStore().currentUserId).toBe(3)
-  })
-
-  it('loads the users only once', async () => {
+  it('loads the user only once', async () => {
     const session = useSessionStore()
     await Promise.all([session.ensureLoaded(), session.ensureLoaded()])
     await session.ensureLoaded()
-    expect(usersService.list).toHaveBeenCalledTimes(1)
-  })
-
-  it('falls back to the default user if the remembered one no longer exists', async () => {
-    localStorage.setItem('music-collection.userId', '99')
-    vi.mocked(usersService.list)
-      .mockRejectedValueOnce(new ApiError('Missing or invalid X-User-Id header', 'http', 401))
-      .mockResolvedValueOnce(USERS)
-
-    const session = useSessionStore()
-    expect(session.currentUserId).toBe(99)
-    await session.ensureLoaded()
-
-    expect(session.currentUserId).toBe(DEFAULT_USER_ID)
-    expect(session.error).toBeNull()
+    expect(usersService.me).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the error and allows a retry when the backend is down', async () => {
-    vi.mocked(usersService.list).mockRejectedValueOnce(
+    vi.mocked(usersService.me).mockRejectedValueOnce(
       new ApiError('The server cannot be reached.', 'network'),
     )
     const session = useSessionStore()
 
     await session.ensureLoaded()
     expect(session.error?.kind).toBe('network')
+    expect(session.currentUser).toBeNull()
 
     await session.ensureLoaded() // retry
     expect(session.error).toBeNull()
-    expect(session.users).toHaveLength(3)
+    expect(session.currentUser).toEqual(ANNA)
   })
 
-  it('makes the API layer send the current user id', async () => {
-    const session = useSessionStore()
-    session.switchUser(3)
+  it('logs out through Keycloak and returns to the app', async () => {
+    await useSessionStore().logout()
 
-    const realAdapter = http.defaults.adapter
-    let header: unknown
-    http.defaults.adapter = async (config) => {
-      header = config.headers.get('X-User-Id')
-      return { status: 200, statusText: 'OK', headers: {}, config, data: null }
-    }
-    try {
-      await http.get('/anything')
-    } finally {
-      http.defaults.adapter = realAdapter
-    }
-    expect(header).toBe('3')
+    expect(fakeKeycloak.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin })
   })
 })

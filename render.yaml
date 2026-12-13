@@ -9,8 +9,8 @@ services:
     rootDir: backend
     buildCommand: npm ci && npm run build
     startCommand: npm run start:prod
-    # Must answer 200 without headers. /api/v1/users needs X-User-Id (401), so the
-    # public OpenAPI document is used: it is only served once the app has started.
+    # Must answer 200 without headers. /api/v1/users needs an access token (401), so
+    # the public OpenAPI document is used: it is only served once the app has started.
     healthCheckPath: /api/docs-json
     envVars:
       - key: NODE_VERSION
@@ -19,3 +19,7 @@ services:
       # and re-seeded with the demo data on every deploy or restart.
       - key: DB_PATH
         value: music.sqlite
+      # Public URL of the Keycloak server whose tokens the API accepts (exercise 3).
+      # Without it, the API expects Keycloak on localhost and rejects every token.
+      - key: KEYCLOAK_URL
+        sync: false

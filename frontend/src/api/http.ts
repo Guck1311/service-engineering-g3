@@ -19,9 +19,17 @@ export const http = axios.create({
 /**
  * Request interceptor: runs before every request, refreshes the Keycloak token
  * if it expires within 30 s and adds the Bearer header.
+ *
+ * If the token cannot be refreshed, the Keycloak session itself has ended
+ * (logged out elsewhere, idle too long): the user is sent to the login page.
  */
 http.interceptors.request.use(async (config) => {
-  await keycloak.updateToken(30)
+  try {
+    await keycloak.updateToken(30)
+  } catch {
+    void keycloak.login()
+    throw new ApiError('Your session has expired. Please log in again.', 'http', 401)
+  }
   config.headers.set('Authorization', `Bearer ${keycloak.token}`)
   return config
 })
