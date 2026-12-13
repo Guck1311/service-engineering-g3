@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '@/router'
 import { usersService } from '@/services/users.service'
-import { useSessionStore } from '@/stores/session'
+import { loginAs } from '@/test/fake-keycloak'
 
 vi.mock('@/services/users.service') // automock: every function becomes a vi.fn()
 
@@ -14,16 +14,13 @@ function makeRouter() {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  localStorage.clear()
   vi.clearAllMocks()
-  vi.mocked(usersService.list).mockResolvedValue([
-    { id: 1, name: 'Admin', role: 'ADMIN' },
-    { id: 2, name: 'Anna', role: 'USER' },
-  ])
+  vi.mocked(usersService.me).mockResolvedValue({ id: 2, name: 'anna', role: 'USER' })
 })
 
 describe('admin guard', () => {
   it('redirects a normal user from admin pages to the catalogue', async () => {
+    // Logged in as Anna (role USER), the default of the Keycloak fake.
     const router = makeRouter()
     await router.push('/catalogue/6/edit')
 
@@ -32,19 +29,19 @@ describe('admin guard', () => {
   })
 
   it('lets the admin open admin pages', async () => {
-    useSessionStore().switchUser(1)
+    loginAs('admin', ['ADMIN'])
     const router = makeRouter()
     await router.push('/catalogue/new')
 
     expect(router.currentRoute.value.name).toBe('item-create')
   })
 
-  it('does not wait for the users on normal pages', async () => {
+  it('does not wait for the user on normal pages', async () => {
     const router = makeRouter()
     await router.push('/catalogue/6')
 
     expect(router.currentRoute.value.name).toBe('item-detail')
-    expect(usersService.list).not.toHaveBeenCalled()
+    expect(usersService.me).not.toHaveBeenCalled()
   })
 })
 

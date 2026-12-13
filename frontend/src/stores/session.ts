@@ -46,5 +46,15 @@ export const useSessionStore = defineStore('session', () => {
     return keycloak.logout({ redirectUri: window.location.origin })
   }
 
-  return { currentUser, currentUserId, isAdmin, username, roles, error, loadCurrentUser, ensureLoaded, logout }
+  return {
+    currentUser,
+    currentUserId,
+    isAdmin,
+    username,
+    roles,
+    error,
+    loadCurrentUser,
+    ensureLoaded,
+    logout,
+  }
 })

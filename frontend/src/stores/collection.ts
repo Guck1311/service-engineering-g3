@@ -38,11 +38,22 @@ export const useCollectionStore = defineStore('collection', () => {
     entries.value = entries.value.map((e) => (e.musicItem.id === entry.musicItem.id ? entry : e))
   }
 
+  /** Id of the logged-in user; it is only known once /users/me has answered. */
+  function requireUserId(): number {
+    const userId = session.currentUserId
+    if (userId === null) throw new ApiError('You are not logged in.', 'http', 401)
+    return userId
+  }
+
   // --- actions ---
 
-  /** Loads all entries of the current user (the API returns at most 100 per page). */
+  /**
+   * Loads all entries of the current user (the API returns at most 100 per page).
+   * Does nothing while the user is not known yet: the watcher below loads as soon as it is.
+   */
   async function load(): Promise<void> {
     const userId = session.currentUserId
+    if (userId === null) return
     loading.value = true
     error.value = null
     try {
@@ -66,14 +77,14 @@ export const useCollectionStore = defineStore('collection', () => {
 
   /** Adds a catalogue item. Throws ApiError (e.g. 409 if already in the collection). */
   async function add(musicItemId: number): Promise<CollectionEntry> {
-    const entry = await collectionsService.add(session.currentUserId, musicItemId)
+    const entry = await collectionsService.add(requireUserId(), musicItemId)
     entries.value = [entry, ...entries.value]
     return entry
   }
 
   /** Removes an item from the collection. Throws ApiError. */
   async function remove(musicItemId: number): Promise<void> {
-    await collectionsService.remove(session.currentUserId, musicItemId)
+    await collectionsService.remove(requireUserId(), musicItemId)
     entries.value = entries.value.filter((e) => e.musicItem.id !== musicItemId)
   }
 
@@ -87,7 +98,7 @@ export const useCollectionStore = defineStore('collection', () => {
 
     replaceEntry({ ...previous, ...changes })
     try {
-      const saved = await collectionsService.update(session.currentUserId, musicItemId, changes)
+      const saved = await collectionsService.update(requireUserId(), musicItemId, changes)
       replaceEntry(saved)
       return saved
     } catch (e) {
@@ -122,7 +133,7 @@ export const useCollectionStore = defineStore('collection', () => {
     )
   }
 
-  // Another user selected: the old collection is no longer valid.
+  // The logged-in user changed (e.g. became known after login): the old collection is no longer valid.
   watch(
     () => session.currentUserId,
     () => {
