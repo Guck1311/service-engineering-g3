@@ -23,7 +23,7 @@ watch(
   { immediate: true },
 )
 
-/** The current user's own rating; changes when another user is selected. */
+/** The logged-in user's own rating. */
 const myStars = computed(
   () => summary.value?.ratings.find((r) => r.user.id === session.currentUserId)?.stars ?? null,
 )
@@ -31,10 +31,11 @@ const myStars = computed(
 const saving = ref(false)
 
 async function rate(stars: number | null) {
-  if (stars === null) return
+  const userId = session.currentUserId
+  if (stars === null || userId === null) return
   saving.value = true
   try {
-    await ratingsService.rate(props.musicItemId, session.currentUserId, stars)
+    await ratingsService.rate(props.musicItemId, userId, stars)
     await run(props.musicItemId)
     emit('rated')
     notifications.success(`You rated this item ${stars} star${stars === 1 ? '' : 's'}.`)

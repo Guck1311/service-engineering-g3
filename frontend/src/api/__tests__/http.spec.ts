@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
-import { http, setUserIdProvider, USER_ID_HEADER } from '../http'
+import { fakeKeycloak, loginAs } from '@/test/fake-keycloak'
+import { http } from '../http'
 import { ApiError } from '../api-error'
 
 // The adapter is the part of axios that actually sends the request. Replacing it
@@ -36,7 +37,6 @@ async function catchError(promise: Promise<unknown>): Promise<ApiError> {
 
 beforeEach(() => {
   lastRequest = undefined
-  setUserIdProvider(() => null)
 })
 
 afterEach(() => {
@@ -44,21 +44,27 @@ afterEach(() => {
 })
 
 describe('request interceptor', () => {
-  it('sends the current user id as X-User-Id', async () => {
+  it('sends the Keycloak access token as Bearer header', async () => {
     http.defaults.adapter = respondWith(200, [])
-    setUserIdProvider(() => 2)
+    loginAs('ben', ['USER'])
 
     await http.get('/users')
 
-    expect(lastRequest?.headers.get(USER_ID_HEADER)).toBe('2')
+    expect(lastRequest?.headers.get('Authorization')).toBe('Bearer token-of-ben')
   })
 
-  it('omits the header when no user is selected', async () => {
+  it('refreshes the token first if it expires within 30 seconds', async () => {
     http.defaults.adapter = respondWith(200, [])
+    // A refresh replaces the token: the request must carry the new one.
+    fakeKeycloak.updateToken.mockImplementationOnce(async () => {
+      fakeKeycloak.token = 'refreshed-token'
+      return true
+    })
 
     await http.get('/users')
 
-    expect(lastRequest?.headers.has(USER_ID_HEADER)).toBe(false)
+    expect(fakeKeycloak.updateToken).toHaveBeenCalledWith(30)
+    expect(lastRequest?.headers.get('Authorization')).toBe('Bearer refreshed-token')
   })
 })
 

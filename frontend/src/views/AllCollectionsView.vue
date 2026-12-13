@@ -8,7 +8,7 @@ import MusicTypeBadge from '@/components/MusicTypeBadge.vue'
 import PaginationNav from '@/components/PaginationNav.vue'
 import { useAsync } from '@/composables/useAsync'
 import { collectionsService } from '@/services/collections.service'
-import { useSessionStore } from '@/stores/session'
+import { usersService } from '@/services/users.service'
 import { formatDate } from '@/utils/format'
 
 // `?userId=2` arrives as a prop (see the route table); undefined = all users.
@@ -22,8 +22,12 @@ const REACTION_ICONS: Record<Reaction, string | null> = {
 }
 
 const router = useRouter()
-const session = useSessionStore()
-const users = computed(() => session.users)
+
+// Users for the filter dropdown. A failure only leaves the dropdown empty;
+// the collections below still load.
+const { data: userList, run: loadUsers } = useAsync(usersService.list)
+void loadUsers()
+const users = computed(() => userList.value ?? [])
 const selectedUser = computed(() => users.value.find((u) => u.id === props.userId))
 
 // One composable, two possible service calls.
