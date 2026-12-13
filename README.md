@@ -4,6 +4,7 @@ KV Service Engineering WS 2026/2027, Group 3.
 
 - **Exercise 1 - Backend:** REST API built with NestJS (this README).
 - **Exercise 2 - Frontend:** Vue.js single page application in [`frontend/`](frontend/), see [Frontend](#frontend) and the documentation in [`docs/exercise-2-frontend.md`](docs/exercise-2-frontend.md).
+- **Exercise 3 - Security:** authentication and authorization with Keycloak, see [Authentication with Keycloak](#authentication-with-keycloak).
 
 ## Requirements (from the assignment sheet)
 
@@ -12,7 +13,7 @@ KV Service Engineering WS 2026/2027, Group 3.
 - **User** adds items from the catalogue to their personal collection, marks them like/dislike/favourite, and removes them from their list.
 - Overview of the music items of all users and of one user.
 - Comments and 5-star ratings on music items.
-- Not in scope: registration, login, user management, UI.
+- Not in scope for exercise 1: registration, login, user management, UI (login was added in exercise 3).
 
 ## Tech Stack
 
@@ -23,6 +24,12 @@ KV Service Engineering WS 2026/2027, Group 3.
 
 ## Run
 
+Start Keycloak first (needs Docker), see [Authentication with Keycloak](#authentication-with-keycloak):
+
+```bash
+docker compose up -d
+```
+
 ```bash
 cd backend
 npm install
@@ -30,8 +37,8 @@ npm run start:dev
 ```
 
 - API base path: `http://localhost:3000/api/v1`
-- Swagger UI: `http://localhost:3000/api/docs` (click "Authorize" and enter a user id)
-- The SQLite database is created as `backend/music.sqlite` (override with `DB_PATH`) and seeded with demo data on first start: users `1` = Admin, `2` = Anna, `3` = Ben. Delete the file to reset.
+- Swagger UI: `http://localhost:3000/api/docs` (click "Authorize" and paste an access token, see below)
+- The SQLite database is created as `backend/music.sqlite` (override with `DB_PATH`) and seeded with demo data on first start: users `1` = Admin, `2` = Anna, `3` = Ben, linked to the Keycloak accounts `admin`, `anna` and `ben`. Delete the file to reset; a database from before exercise 3 must be deleted once, because its users are not linked to Keycloak.
 
 ```bash
 npm test          # unit tests
@@ -51,7 +58,7 @@ npm install
 npm run dev                        # http://localhost:5173
 ```
 
-There is no login: pick the user (Admin, Anna, Ben) in the navbar. Admin pages and buttons appear only for the admin.
+Opening the app redirects to the Keycloak login (demo accounts below). Admin pages and buttons appear only for users with the `ADMIN` role; "Logout" is in the navbar.
 
 | Command | Purpose |
 | --- | --- |
@@ -67,8 +74,8 @@ The backend URL is set in `frontend/.env` (`VITE_API_URL`); override it locally 
 
 ```
 backend/src/
-├── common/          # auth guard (X-User-Id + @Roles), decorators, exception filter, pagination
-├── users/           # seeded users (read-only, no login/registration)
+├── common/          # auth guard (Keycloak token + @Roles), decorators, exception filter, pagination
+├── users/           # users linked to Keycloak accounts (read-only; accounts live in Keycloak)
 ├── music-items/     # catalogue: tracks, albums, playlists
 ├── collections/     # per-user collection entries (reaction, favourite)
 ├── comments/
@@ -94,9 +101,9 @@ Rules:
 
 ## Identifying the Caller
 
-There is no login. Every request sends `X-User-Id` with the id of a seeded user; the role is read from that user's record (not sent by the client).
+Every request sends a Keycloak access token as `Authorization: Bearer <token>` (see [Authentication with Keycloak](#authentication-with-keycloak)). The roles come from the token, which Keycloak signs, so a client cannot change them. Exercises 1 and 2 used an `X-User-Id` header instead, which any client could set to any user.
 
-- Missing or unknown `X-User-Id` → `401`
+- Missing, invalid or expired token → `401`
 - Valid user without the required role, or acting on another user's collection → `403`
 
 ## Endpoints
@@ -134,17 +141,18 @@ All paths are relative to `/api/v1`.
 
 ### Users (read-only)
 
-| Method | Path          | Role | Success |
-| ------ | ------------- | ---- | ------- |
-| GET    | `/users`      | any  | 200     |
-| GET    | `/users/{id}` | any  | 200     |
+| Method | Path          | Role | Success | Notes                                  |
+| ------ | ------------- | ---- | ------- | -------------------------------------- |
+| GET    | `/users/me`   | any  | 200     | The logged-in user (from the token)    |
+| GET    | `/users`      | any  | 200     |                                        |
+| GET    | `/users/{id}` | any  | 200     |                                        |
 
 ## Conventions
 
 - **DTOs:** separate request DTOs (`CreateMusicItemDto`, `UpdateCollectionEntryDto`, ...) validated with class-validator, and response DTOs so entities are never returned directly.
 - **Pagination:** list responses use `{ "data": [...], "meta": { "page": 1, "limit": 20, "total": 57 } }`.
 - **Errors:** one format for all errors: `{ "statusCode": 404, "error": "Not Found", "message": "...", "path": "...", "timestamp": "..." }`.
-- **Status codes:** `400` validation, `401` no/unknown user, `403` forbidden, `404` not found, `409` conflict.
+- **Status codes:** `400` validation, `401` missing/invalid/expired token, `403` forbidden, `404` not found, `409` conflict.
 
 ## Deployment
 
@@ -161,6 +169,34 @@ One-time setup:
 
 The app is then at `https://<owner>.github.io/<repository>/`.
 
+Since exercise 3, the deployed app also needs a Keycloak server reachable from the internet: set `KEYCLOAK_URL` (and `KEYCLOAK_REALM` if not `music`) on Render, build the frontend with `VITE_KEYCLOAK_URL`, and add the Pages URL to the redirect URIs of the client `music-frontend`.
 
-For keycloak user this
-docker run -p 8081:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:latest start-dev 
+## Authentication with Keycloak
+
+Login is handled by [Keycloak](https://www.keycloak.org/), an open-source identity provider that implements OAuth 2.0 and OpenID Connect.
+
+```bash
+docker compose up -d     # Keycloak on http://localhost:8081
+```
+
+On first start, [`docker-compose.yml`](docker-compose.yml) imports the realm `music` from [`keycloak/realm-export.json`](keycloak/realm-export.json):
+
+| Account | Password | Realm roles | Backend user |
+| --- | --- | --- | --- |
+| `admin` | `admin` | `ADMIN`, `USER` | 1 = Admin |
+| `anna` | `anna` | `USER` | 2 = Anna |
+| `ben` | `ben` | `USER` | 3 = Ben |
+
+- Keycloak admin console: `http://localhost:8081/admin`, login `admin` / `admin` (master realm, not the demo account above).
+- Client `music-frontend`: public client (no secret, it runs in the browser), Authorization Code flow with PKCE (`S256` enforced), redirect URIs `http://localhost:5173/*`.
+- New users created in the admin console get the role `USER` by default (default roles of the realm); give them `ADMIN` under Role mapping. They get a backend user on their first request.
+- The import does not overwrite an existing realm. To start from the export again: `docker compose down && docker compose up -d`.
+
+How it works:
+
+1. **Frontend** ([`frontend/src/keycloak.ts`](frontend/src/keycloak.ts), [`main.ts`](frontend/src/main.ts)): keycloak-js redirects to the Keycloak login before the app starts, then holds the tokens in memory. The axios interceptor ([`http.ts`](frontend/src/api/http.ts)) refreshes the access token when it expires within 30 s and sends it as `Authorization: Bearer <token>`; if the session has ended, it redirects to the login again.
+2. **Backend** ([`auth.guard.ts`](backend/src/common/auth.guard.ts)): verifies the token's signature with Keycloak's public keys (JWKS, cached), its expiry and its issuer, then reads the realm roles from `realm_access.roles`. `@Roles(Role.ADMIN)` endpoints need the `ADMIN` role (else `403`). The token's `sub` links the caller to a row in the `user` table (created on the first request); its stored role mirrors the token.
+
+Configuration (defaults in brackets): backend `KEYCLOAK_URL` [`http://localhost:8081`], `KEYCLOAK_REALM` [`music`]; frontend `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID` in [`frontend/.env`](frontend/.env).
+
+**Calling the API without the frontend** (Swagger UI, curl): log in to the frontend, open the browser dev tools → Network, select the `token` request and copy `access_token` from its response. It is valid for 5 minutes. In Swagger, click "Authorize" and paste it.

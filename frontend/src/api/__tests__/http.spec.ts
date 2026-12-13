@@ -66,6 +66,17 @@ describe('request interceptor', () => {
     expect(fakeKeycloak.updateToken).toHaveBeenCalledWith(30)
     expect(lastRequest?.headers.get('Authorization')).toBe('Bearer refreshed-token')
   })
+
+  it('sends the user to the login page when the session has expired', async () => {
+    http.defaults.adapter = respondWith(200, [])
+    fakeKeycloak.updateToken.mockRejectedValueOnce(new Error('refresh token expired'))
+
+    const error = await catchError(http.get('/users'))
+
+    expect(fakeKeycloak.login).toHaveBeenCalled()
+    expect(error).toMatchObject({ status: 401, message: expect.stringContaining('expired') })
+    expect(lastRequest).toBeUndefined() // the request was never sent
+  })
 })
 
 describe('response interceptor', () => {

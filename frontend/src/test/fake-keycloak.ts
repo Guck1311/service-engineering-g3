@@ -6,7 +6,7 @@ import { vi } from 'vitest'
  * this one for every test file.
  *
  * Only the parts the app uses are faked: the access token, its parsed claims,
- * token refresh and logout.
+ * token refresh, login and logout.
  */
 export const fakeKeycloak = {
   token: undefined as string | undefined,
@@ -14,6 +14,7 @@ export const fakeKeycloak = {
     { preferred_username?: string; realm_access?: { roles: string[] } } | undefined,
   updateToken: vi.fn<(minValidity?: number) => Promise<boolean>>(async () => false),
   logout: vi.fn<(options?: { redirectUri?: string }) => Promise<void>>(async () => {}),
+  login: vi.fn<() => Promise<void>>(async () => {}),
 }
 
 /**
@@ -31,4 +32,5 @@ export function resetFakeKeycloak() {
   loginAs('anna', ['USER'])
   fakeKeycloak.updateToken.mockReset().mockResolvedValue(false)
   fakeKeycloak.logout.mockReset().mockResolvedValue(undefined)
+  fakeKeycloak.login.mockReset().mockResolvedValue(undefined)
 }

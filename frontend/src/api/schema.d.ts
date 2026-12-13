@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the logged-in user */
+        get: operations["UsersController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -11,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all (seeded) users */
+        /** List all users */
         get: operations["UsersController_findAll"];
         put?: never;
         post?: never;
@@ -391,6 +408,34 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    UsersController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     UsersController_findAll: {
         parameters: {
             query?: never;
@@ -408,7 +453,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserDto"][];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -438,7 +483,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -490,7 +535,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -531,7 +576,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -570,7 +615,7 @@ export interface operations {
                     "application/json": components["schemas"]["MusicItemDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -622,7 +667,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -668,7 +713,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -728,7 +773,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -772,7 +817,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -824,7 +869,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -880,7 +925,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -942,7 +987,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1002,7 +1047,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1054,7 +1099,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1093,7 +1138,7 @@ export interface operations {
                     "application/json": components["schemas"]["RatingSummaryDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1156,7 +1201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description Missing or unknown X-User-Id */
+            /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
                     [name: string]: unknown;
